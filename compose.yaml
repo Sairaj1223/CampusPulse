@@ -1,0 +1,62 @@
+# The live app on one server: MySQL, CampusPulse, and Caddy, which provides HTTPS automatically.
+# See docs/06-deploy-and-backup.md
+x-app: &app
+  build: .
+  image: campuspulse
+  environment: &env
+    NODE_ENV: production
+    DB_HOST: db
+    DB_PRIVATE_NETWORK: 'true'
+    DB_NAME: campuspulse
+    DB_USER: campuspulse_app
+    DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    APP_ORIGIN: https://${DOMAIN:?Set DOMAIN in .env}
+    TRUST_PROXY: 1
+    UPLOAD_DIR: /data/uploads
+    STUDENT_EMAIL_DOMAINS: ${STUDENT_EMAIL_DOMAINS:?Set STUDENT_EMAIL_DOMAINS in .env}
+    SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST in .env}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_USER: ${SMTP_USER:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM in .env}
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ADMIN_PASSWORD:?Set DB_ADMIN_PASSWORD in .env}
+    volumes: [database:/var/lib/mysql]
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 5s
+      retries: 30
+
+  # Runs once at each start: creates or updates the tables, then exits.
+  setup:
+    <<: *app
+    environment:
+      <<: *env
+      DB_ADMIN_USER: root
+      DB_ADMIN_PASSWORD: ${DB_ADMIN_PASSWORD}
+    command: ['node', 'server/dist/scripts/setup.js']
+    depends_on: { db: { condition: service_healthy } }
+
+  app:
+    <<: *app
+    restart: unless-stopped
+    volumes: [uploads:/data/uploads]
+    depends_on: { setup: { condition: service_completed_successfully } }
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ['80:80', '443:443']
+    command: caddy reverse-proxy --from ${DOMAIN} --to app:4000
+    volumes: [caddy:/data]
+    depends_on: [app]
+
+volumes:
+  database:
+  uploads:
+  caddy:

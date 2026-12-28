@@ -1,0 +1,39 @@
+{
+  "name": "campuspulse",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "concurrently -n server,web -c blue,yellow \"npm run dev -w server\" \"npm run dev -w web\"",
+    "db:setup": "npm run db:setup -w server",
+    "db:sample": "npm run db:sample -w server",
+    "admin:create": "npm run admin:create -w server",
+    "lint": "eslint .",
+    "typecheck": "npm run typecheck --workspaces && tsc -p e2e/tsconfig.json",
+    "test": "npm test --workspaces --if-present",
+    "test:e2e": "playwright test",
+    "build": "npm run build --workspaces",
+    "backup": "node scripts/backup.mjs",
+    "restore": "node scripts/restore.mjs",
+    "start": "npm start -w server"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "concurrently": "^10.1.0",
+    "dotenv": "^18.0.10",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0"
+  }
+}
